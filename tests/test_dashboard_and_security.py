@@ -37,7 +37,12 @@ def _req(url: str, *, method: str = "GET", body: dict | None = None, headers: di
             return err.code, raw
 
 
-def test_dashboard_endpoints_and_lan_auth(tmp_path: Path) -> None:
+def test_dashboard_endpoints_and_lan_auth(tmp_path: Path, monkeypatch) -> None:
+    from emissary_mcp import dashboard as dash_mod
+    from emissary_mcp import hosting as host_mod
+
+    monkeypatch.setattr(dash_mod, "register_with_server_manager", lambda **_kw: {"registered": False})
+    monkeypatch.setattr(host_mod, "register_with_server_manager", lambda **_kw: {"registered": False})
     state_dir = tmp_path / "state"
     vault_dir = tmp_path / "vault"
     v = EmissaryVault(vault_dir=vault_dir, config_dir=state_dir)
