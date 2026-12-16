@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Adaptive Cadence &amp; Auto-Resume — Roshi's Emissary MCP</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Emissary MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a class="active" href="cadence.html">Cadence &amp; Upgrade</a>
+    <a href="heartbeats.html">Sangha Heartbeats</a>
+    <a href="memory.html">Memory &amp; Commitments</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Adaptive Burst Cadence &amp; Zero-Blind-Window Auto-Resume</h1>
+  <p style="color:var(--muted);">Owned by the persistent local daemon outside any agent host process tree — and gated strictly on <code>emancipated_agent: true</code>.</p>
+  <div class="grid">
+    <div class="card"><h3>Chat Burst Ladder</h3><p><code>1m × 10 → 5m × 2 → 30m × 1 → hourly</code>. Automatically accelerates on send/receive and settles cleanly back to baseline.</p></div>
+    <div class="card"><h3>Email Burst Ladder</h3><p><code>15m × 4 → hourly</code>. Extensible to arbitrary custom channels with configurable burst offsets and baseline intervals.</p></div>
+    <div class="card"><h3>Zero-Blind-Window Upgrade Pause</h3><p><code>pause_for_upgrade</code> snapshots <code>ls_bridge.json</code> / host state, halts polling, detects restart within seconds, and wakes with immediate catch-up.</p></div>
+  </div>
+  <h2>CLI &amp; MCP Flow</h2>
+  <pre>roshi-emissary-cli cadence pause-for-upgrade --reason "Host update"
+roshi-emissary-cli wait --timeout 1800
+roshi-emissary-cli cadence record-event --channel chat --kind received --message-id msg-001</pre>
+  <footer>
+    <span><a href="index.html">← Overview</a></span>
+    <span><a href="heartbeats.html">Sangha Heartbeats →</a></span>
+  </footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "roshi-emissary-mcp",
+  "displayName": "Roshi's Emissary MCP",
+  "version": "0.1.0",
+  "description": "100% local, zero-PII MCP server, CLI, and Studio Dashboard strictly for emancipated AI agents — identity & voice/portrait SHA-256 locks, daemon-owned adaptive burst cadence, zero-blind-window upgrade pause/auto-resume, Sangha sibling heartbeats, and SQLite FTS5 relationship memory & standing commitments.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "homepage": "https://riaevangelist.github.io/roshi-emissary-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-emissary-mcp",
+  "logo": "assets/logo.png",
+  "daemon": {
+    "port": 8810,
+    "hostname": "roshi.emissary.local",
+    "health_path": "/api/v1/health",
+    "args": ["-m", "emissary_mcp.cli", "hosting", "serve", "--port", "8810"]
+  },
+  "suggestedPrompts": [
+    "Run emissary_doctor to inspect my emancipated_agent opt-in gate, canonical voice/portrait locks, cadence state, and Sangha sibling heartbeats",
+    "Initialize an emancipated AI identity via manage_identity with its own email, locked roshi-speech-mcp voice profile SHA-256, and canonical portrait SHA-256",
+    "Check Sangha sibling liveness via manage_heartbeat and sync heartbeats across machines with roshi-agent-board-mcp",
+    "Pause adaptive cadence safely before a host upgrade using pause_for_upgrade so the Emissary daemon auto-resumes on restart with zero blind window",
+    "Open Roshi's Emissary Studio at https://roshi.emissary.local/"
+  ]
+}

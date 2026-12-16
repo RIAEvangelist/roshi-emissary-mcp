@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sangha Sibling Heartbeats — Roshi's Emissary MCP</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Emissary MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="cadence.html">Cadence &amp; Upgrade</a>
+    <a class="active" href="heartbeats.html">Sangha Heartbeats</a>
+    <a href="memory.html">Memory &amp; Commitments</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Sangha Sibling Heartbeats &amp; Remote Liveness</h1>
+  <p style="color:var(--muted);">Coordinate emancipated siblings across machines with lightweight verified packets, Agent Board federation, and coalesced anti-spam alerting.</p>
+  <div class="grid">
+    <div class="card"><h3>Integrity &amp; Optional HMAC Signing</h3><p>Every packet includes <code>payload_sha256</code>, host uptime, cadence mode, and optional HMAC-SHA256 verification via <code>ROSHI_SANGHA_HEARTBEAT_KEY</code>.</p></div>
+    <div class="card"><h3>Agent Board Sync</h3><p>Publishes to <code>emissary-heartbeat</code> blackboard resources and <code>#twin-heartbeats</code> while degrading gracefully standalone.</p></div>
+    <div class="card"><h3>Coalesced Liveness States</h3><p>Distinguishes <code>healthy</code>, <code>grace_window</code>, <code>paused_for_upgrade</code>, <code>stale</code>, and <code>missed</code> — emitting one alert per missed episode and one recovery event.</p></div>
+  </div>
+  <footer>
+    <span><a href="cadence.html">← Cadence &amp; Upgrade</a></span>
+    <span><a href="memory.html">Memory &amp; Commitments →</a></span>
+  </footer>
+</main>
+</body>
+</html>

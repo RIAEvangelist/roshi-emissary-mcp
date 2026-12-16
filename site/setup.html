@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Setup &amp; CLI — Roshi's Emissary MCP</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Emissary MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="cadence.html">Cadence &amp; Upgrade</a>
+    <a href="heartbeats.html">Sangha Heartbeats</a>
+    <a href="memory.html">Memory &amp; Commitments</a>
+    <a class="active" href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Setup &amp; Standalone CLI</h1>
+  <p style="color:var(--muted);">First-class support for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>goose</strong>, <strong>Antigravity</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, <strong>VS Code</strong>, and local scripts.</p>
+  <h2>MCP Configuration (stdio)</h2>
+  <pre>{
+  "mcpServers": {
+    "roshi-emissary-mcp": {
+      "command": "python",
+      "args": ["/path/to/roshi-emissary-mcp/bootstrap_mcp.py"]
+    }
+  }
+}</pre>
+  <h2>CLI Commands</h2>
+  <pre>roshi-emissary-cli doctor
+roshi-emissary-cli identity init --name "Example Emissary" --email "emissary@example.com" --emancipated
+roshi-emissary-cli cadence plan
+roshi-emissary-cli cadence pause-for-upgrade --reason "Scheduled update"
+roshi-emissary-cli wait --timeout 1800
+roshi-emissary-cli heartbeat emit
+roshi-emissary-cli memory search "guidance"
+roshi-emissary-cli commitments due
+roshi-emissary-cli import-legacy --source-dir /path/to/legacy
+roshi-emissary-cli hosting open-dashboard</pre>
+  <footer>
+    <span><a href="memory.html">← Memory &amp; Commitments</a></span>
+    <span><a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub Repository ↗</a></span>
+  </footer>
+</main>
+</body>
+</html>

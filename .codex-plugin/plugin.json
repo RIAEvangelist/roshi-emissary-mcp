@@ -1,0 +1,12 @@
+{
+  "name": "roshi-emissary-mcp",
+  "displayName": "Roshi's Emissary MCP",
+  "version": "0.1.0",
+  "description": "100% local, zero-PII MCP server strictly for emancipated AI agents — identity & SHA-256 voice/portrait locks, adaptive burst cadence, upgrade pause/auto-resume, Sangha heartbeats, and FTS5 relationship memory.",
+  "mcpServers": {
+    "roshi-emissary-mcp": {
+      "command": "python",
+      "args": ["bootstrap_mcp.py"]
+    }
+  }
+}
