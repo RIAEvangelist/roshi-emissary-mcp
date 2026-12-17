@@ -17,6 +17,7 @@
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/cadence.html">Adaptive Cadence &amp; Auto-Resume</a> ·
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/heartbeats.html">Sangha Heartbeats</a> ·
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/memory.html">Memory &amp; Commitments</a> ·
+  <a href="https://riaevangelist.github.io/roshi-emissary-mcp/tools.html">MCP Tools</a> ·
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/setup.html">Setup &amp; CLI</a> ·
   <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp"><strong>GitHub Repository</strong></a>
 </p>

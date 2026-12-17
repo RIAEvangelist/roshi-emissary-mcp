@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
-    { name = "RIAEvangelist (Roshi)", email = "flashevangelist@gmail.com" },
+    { name = "RIAEvangelist (Roshi)" },
 ]
 keywords = [
     "emissary",

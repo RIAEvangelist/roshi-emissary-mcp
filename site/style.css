@@ -51,4 +51,8 @@ pre {
   padding: 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1;
 }
 code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--cyan); }
+table { width: 100%; border-collapse: collapse; margin: 18px 0; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; font-size: 14px; }
+th { color: var(--gold-hi); background: var(--card); font-weight: 700; }
+tr:last-child td { border-bottom: none; }
 footer { border-top: 1px solid var(--border-soft); margin-top: 40px; padding-top: 18px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }

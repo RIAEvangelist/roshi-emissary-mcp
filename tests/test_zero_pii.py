@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ALLOWED_EMAILS = {"flashevangelist@gmail.com"}
+ALLOWED_EMAILS: set[str] = set()
 FORBIDDEN_PATTERNS = [
     re.compile(r"spaces/[A-Za-z0-9_-]{8,}"),
     re.compile(r"[A-Za-z]:\\\\?Users\\\\(?!<)[A-Za-z0-9._-]+"),

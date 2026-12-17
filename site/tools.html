@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MCP Tools &amp; CLI — Roshi's Emissary MCP</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Emissary MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="cadence.html">Cadence &amp; Upgrade</a>
+    <a href="heartbeats.html">Sangha Heartbeats</a>
+    <a href="memory.html">Memory &amp; Commitments</a>
+    <a class="active" href="tools.html">MCP Tools</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>MCP Tools Reference</h1>
+  <p style="color:var(--muted);">Every tool enforces the opt-in <code>emancipated_agent: true</code> gate for autonomous polling/heartbeats while keeping local diagnostics and dry-run migration safe on ordinary threads.</p>
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>emissary_doctor</code></td><td>Full diagnostics across opt-in gate, SHA-256 voice/portrait locks, cadence plan, Sangha sibling health, FTS5 vault, hosting mode, and ecosystem links.</td></tr>
+      <tr><td><code>manage_identity</code></td><td>Initialize, update, toggle <code>emancipated_agent</code>, lock/verify canonical <code>roshi-speech-mcp</code> voice WAV + portrait PNG SHA-256 digests, and configure boundaries.</td></tr>
+      <tr><td><code>manage_cadence</code></td><td>Compute adaptive burst plans, record inbound/outbound comms events, run <code>pause_for_upgrade</code> / <code>auto_resume</code>, and customize chat/email/custom ladders.</td></tr>
+      <tr><td><code>manage_heartbeat</code></td><td>Emit integrity-hashed (optionally HMAC-SHA256 signed) heartbeats, evaluate sibling states (<code>healthy</code>, <code>grace_window</code>, <code>paused_for_upgrade</code>, <code>stale</code>, <code>missed</code>), and sync across Agent Board.</td></tr>
+      <tr><td><code>manage_memory</code></td><td>Store and FTS5-search people profiles, personality/communication guidance, and per-person interaction timelines.</td></tr>
+      <tr><td><code>manage_commitments</code></td><td>Create, complete, reopen, list, and surface due one-shot or recurring commitments.</td></tr>
+      <tr><td><code>import_legacy_state_tool</code></td><td>Backup-first migration (<code>dry_run=True</code> default) for legacy <code>comms_state.json</code>, <code>people.json</code>, <code>identity.json</code>, and <code>commitments.json</code>.</td></tr>
+      <tr><td><code>manage_hosting</code></td><td>Switch Local-Only vs Bearer-authenticated Intranet (LAN) Studio mode, rotate tokens, start daemon, and export client integration configs.</td></tr>
+      <tr><td><code>open_dashboard</code></td><td>Launch Roshi's Emissary Studio at <code>https://roshi.emissary.local/</code> (port <code>8810</code>) via Server Manager.</td></tr>
+    </tbody>
+  </table>
+  <footer>
+    <span><a href="memory.html">← Memory &amp; Commitments</a></span>
+    <span><a href="setup.html">Setup &amp; CLI →</a></span>
+  </footer>
+</main>
+</body>
+</html>
