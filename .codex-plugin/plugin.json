@@ -6,7 +6,9 @@
   "mcpServers": {
     "roshi-emissary-mcp": {
       "command": "python",
-      "args": ["bootstrap_mcp.py"]
+      "args": [
+        "bootstrap_mcp.py"
+      ]
     }
   }
 }

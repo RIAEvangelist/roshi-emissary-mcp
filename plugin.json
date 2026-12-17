@@ -14,7 +14,14 @@
     "port": 8810,
     "hostname": "roshi.emissary.local",
     "health_path": "/api/v1/health",
-    "args": ["-m", "emissary_mcp.cli", "hosting", "serve", "--port", "8810"]
+    "args": [
+      "-m",
+      "emissary_mcp.cli",
+      "hosting",
+      "serve",
+      "--port",
+      "8810"
+    ]
   },
   "suggestedPrompts": [
     "Run emissary_doctor to inspect my emancipated_agent opt-in gate, canonical voice/portrait locks, cadence state, and Sangha sibling heartbeats",

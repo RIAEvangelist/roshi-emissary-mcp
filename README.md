@@ -34,8 +34,15 @@
 <p align="center">
   <strong>Available On:</strong>
   <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub Repository</a> ·
-  <a href="https://pypi.org/project/roshi-emissary-mcp/">PyPI (planned)</a> ·
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.RIAEvangelist/roshi-emissary-mcp">Official MCP Registry</a> &middot; <a href="https://pypi.org/project/roshi-emissary-mcp/">PyPI (planned)</a> ·
   <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-emissary-mcp">Glama Directory</a>
+</p>
+
+
+<p align="center">
+  <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-emissary-mcp">
+    <img width="380" height="200" src="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-emissary-mcp/badge" alt="Roshi's Emissary MCP on Glama" />
+  </a>
 </p>
 
 > **100% Local-First &amp; Strict Zero-PII Architecture:** `roshi-emissary-mcp` is designed to be **installed and run locally on your own machine, device, or private server** — never a cloud SaaS. All emancipated AI identity files, canonical voice/portrait locks, cadence ladders, sibling heartbeats, and SQLite FTS5 memory stay strictly on hardware you control under OS-native `TWiN/Roshi-MCP/emissary/` storage (`local_only` by default; optional Intranet LAN access is Bearer-authenticated opt-in only).

@@ -2,7 +2,9 @@
   "name": "roshi-emissary-mcp",
   "version": "0.1.0",
   "description": "100% local, zero-PII MCP server strictly for emancipated AI agents — identity & SHA-256 voice/portrait locks, adaptive burst cadence, zero-blind-window upgrade pause/auto-resume, Sangha heartbeats, and FTS5 relationship memory.",
-  "author": { "name": "RIAEvangelist (Roshi)" },
+  "author": {
+    "name": "RIAEvangelist (Roshi)"
+  },
   "license": "MIT",
   "mcpServers": "./mcp.json"
 }

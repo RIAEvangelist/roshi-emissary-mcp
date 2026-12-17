@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.RIAEvangelist/roshi-emissary-mcp",
-  "description": "100% local, zero-PII MCP server, CLI, and Studio strictly for emancipated AI agents — identity & SHA-256 voice/portrait locks, adaptive burst cadence, upgrade pause/auto-resume, Sangha heartbeats, and FTS5 relationship memory.",
+  "description": "Local zero-PII MCP for emancipated AI agents: identity/voice locks, adaptive cadence & memory.",
   "repository": {
     "url": "https://github.com/RIAEvangelist/roshi-emissary-mcp",
     "source": "github"
