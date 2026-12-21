@@ -133,3 +133,114 @@ def test_wait_for_wakeup_returns_immediately_on_auto_resume(cadence_ctx, tmp_pat
     th.join(timeout=3.0)
     assert not th.is_alive()
     assert result.get("event") == "AUTO_RESUME"
+
+
+def test_historical_timestamp_does_not_clobber_active_burst(cadence_ctx) -> None:
+    cad, _ident, _v, _bus = cadence_ctx
+    t_now = 1_797_815_000.0
+    p1 = cad.record_event(channel="chat", kind="sent", message_id="m_current", ts=t_now)
+    assert p1["mode"] == "burst"
+
+    # Recording a historical message from 2 days earlier must NOT overwrite burst_anchor_ts or kill burst
+    p2 = cad.record_event(channel="chat", kind="received", message_id="m_old", ts=t_now - 172_800.0)
+    assert p2["mode"] == "burst"
+    assert cad.is_seen(channel="chat", message_id="m_old")["seen"] is True
+    st = cad.load_state()["channels"]["chat"]
+    assert st["burst_anchor_ts"] == t_now
+    assert st["last_check_ts"] == t_now
+
+
+def test_daemon_probe_cadence_and_stall_watchdog(cadence_ctx, monkeypatch) -> None:
+    from emissary_mcp import cadence as cadence_mod
+
+    cad, _ident, _v, bus = cadence_ctx
+    posted_msgs: list[dict] = []
+    speech_msgs: list[str] = []
+
+    def _fake_board(**kw):
+        posted_msgs.append(kw)
+        return {"posted": True, "message": {"message_id": f"m-{len(posted_msgs)}"}}
+
+    def _fake_speech(msg: str, **_kw):
+        speech_msgs.append(msg)
+        return {"sent": True}
+
+    monkeypatch.setattr(cadence_mod, "post_agent_board_message", _fake_board)
+    monkeypatch.setattr(cadence_mod, "notify_speech", _fake_speech)
+
+    cad.set_conversation_target("conv-emissary-main")
+    cad.configure_channel(
+        channel="chat",
+        baseline_seconds=180,
+        burst_offsets=[60, 120, 300],
+        probe_command=["python", "-c", "print('{}')"],
+    )
+    cad.configure_watchdog(
+        enabled=True,
+        stall_threshold_seconds=240,
+        escalation_threshold_seconds=480,
+        repeat_cooldown_seconds=600,
+        escalation_channel="team-updates",
+        escalation_mention="@sibling",
+        speech_alert_enabled=True,
+        spawn_fallback_enabled=True,
+    )
+
+    t0 = 1_798_000_000.0
+    # 1. Probe finds a brand-new unanswered inbound message -> resets burst to 1m + wakes thread
+    probe_payload = {
+        "status": "ok",
+        "new_activity": True,
+        "synced_spaces": ["spaces/TEST_DM"],
+        "unseen_incoming": [
+            {
+                "space_id": "spaces/TEST_DM",
+                "space_label": "Partner DM",
+                "message_id": "spaces/TEST_DM/messages/in_1",
+                "sender": "Partner",
+                "preview": "Hey, did you review the draft?",
+                "message_ts": t0,
+            }
+        ],
+        "unanswered_inbound": [
+            {
+                "space_id": "spaces/TEST_DM",
+                "space_label": "Partner DM",
+                "message_id": "spaces/TEST_DM/messages/in_1",
+                "sender": "Partner",
+                "preview": "Hey, did you review the draft?",
+                "message_ts": t0,
+            }
+        ],
+        "replied_spaces": [],
+    }
+    monkeypatch.setattr(cadence_mod, "_run_probe_command", lambda _cmd, timeout=90.0: probe_payload)
+    res1 = cad.run_due_probes_tick(now_ts=t0)
+    assert res1["status"] == "ok"
+    assert res1["probed"][0]["status"] == "new_activity"
+    assert len(posted_msgs) == 1
+    assert posted_msgs[0]["wake_policy"] == "wake_standby"
+
+    # 2. At +120s (before 240s stall threshold): watchdog does not alert yet
+    wd_early = cad.check_stall_watchdog_tick(now_ts=t0 + 120.0)
+    assert wd_early["alerts"] == []
+
+    # 3. At +250s (past 240s threshold): watchdog emits coalesced DM (spawn_relay) + speech alert
+    wd_stall = cad.check_stall_watchdog_tick(now_ts=t0 + 250.0)
+    assert len(wd_stall["alerts"]) == 1
+    assert posted_msgs[-1]["wake_policy"] == "spawn_relay"
+    assert len(speech_msgs) == 1
+
+    # 4. At +300s (inside 600s repeat cooldown): watchdog stays silent (strict anti-spam coalescing!)
+    wd_cool = cad.check_stall_watchdog_tick(now_ts=t0 + 300.0)
+    assert wd_cool["alerts"] == []
+
+    # 5. At +900s (past cooldown + escalation_threshold): escalates to escalation_channel
+    wd_esc = cad.check_stall_watchdog_tick(now_ts=t0 + 900.0)
+    assert len(wd_esc["alerts"]) == 1
+    assert any(m.get("channel_name") == "team-updates" for m in posted_msgs)
+
+    # 6. Recording outbound reply clears pending_inbound immediately
+    cad.record_event(channel="chat", kind="sent", message_id="spaces/TEST_DM/messages/out_1", ts=t0 + 910.0)
+    assert cad.get_watchdog_status(now_ts=t0 + 920.0)["pending_count"] == 0
+    assert cad.check_stall_watchdog_tick(now_ts=t0 + 2000.0)["alerts"] == []

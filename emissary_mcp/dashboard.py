@@ -1128,6 +1128,7 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
                     "lock_verification": self.identity.verify_locks(),
                     "cadence_plan": self.cadence.compute_plan(persist=False),
                     "cadence_state": self.cadence.load_state(),
+                    "watchdog": self.cadence.get_watchdog_status(),
                     "cadence_events": self.vault.list_cadence_events(limit=25),
                     "vault": self.vault.get_stats(),
                     "hosting": get_hosting_status(self.vault.config_dir),
@@ -1140,7 +1141,16 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
             self._send_json({"identity": self.identity.load(), "lock_verification": self.identity.verify_locks()})
             return
         if path == "/api/v1/cadence":
-            self._send_json({"plan": self.cadence.compute_plan(persist=False), "state": self.cadence.load_state()})
+            self._send_json(
+                {
+                    "plan": self.cadence.compute_plan(persist=False),
+                    "state": self.cadence.load_state(),
+                    "watchdog": self.cadence.get_watchdog_status(),
+                }
+            )
+            return
+        if path == "/api/v1/cadence/watchdog":
+            self._send_json(self.cadence.get_watchdog_status())
             return
         if path == "/api/v1/heartbeats":
             self._send_json(self.heartbeat.evaluate_siblings(dispatch_alerts=False))
@@ -1226,6 +1236,30 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
             if path == "/api/v1/cadence/resume":
                 res = self.cadence.resume_from_upgrade(trigger=str(body.get("trigger") or "api_resume"))
                 self._send_json(res)
+                return
+
+            if path == "/api/v1/cadence/probe":
+                res = self.cadence.run_due_probes_tick(
+                    force=bool(body.get("force", True)),
+                    channel_filter=str(body.get("channel") or ""),
+                )
+                wd = self.cadence.check_stall_watchdog_tick()
+                self._send_json({"probe": res, "watchdog": wd, "status": self.cadence.get_watchdog_status()})
+                return
+
+            if path == "/api/v1/cadence/watchdog":
+                wd = self.cadence.configure_watchdog(
+                    enabled=body.get("enabled") if "enabled" in body else None,
+                    stall_threshold_seconds=body.get("stall_threshold_seconds"),
+                    escalation_threshold_seconds=body.get("escalation_threshold_seconds"),
+                    repeat_cooldown_seconds=body.get("repeat_cooldown_seconds"),
+                    escalation_channel=body.get("escalation_channel"),
+                    escalation_mention=body.get("escalation_mention"),
+                    speech_alert_enabled=body.get("speech_alert_enabled") if "speech_alert_enabled" in body else None,
+                    spawn_fallback_enabled=body.get("spawn_fallback_enabled") if "spawn_fallback_enabled" in body else None,
+                    priority_spaces=body.get("priority_spaces") if isinstance(body.get("priority_spaces"), list) else None,
+                )
+                self._send_json({"status": "updated", "watchdog": wd})
                 return
 
             if path == "/api/v1/heartbeats/emit":
@@ -1404,16 +1438,40 @@ def create_dashboard_server(
 
     if start_watcher:
         stop_evt = threading.Event()
+        probe_lock = threading.Lock()
         setattr(server, "_emissary_stop_evt", stop_evt)
+
+        def _run_probe_worker() -> None:
+            if not probe_lock.acquire(blocking=False):
+                return
+            try:
+                cad.run_due_probes_tick()
+                cad.check_stall_watchdog_tick()
+            except Exception:
+                pass
+            finally:
+                probe_lock.release()
 
         def _bg_loop() -> None:
             last_hb_check = 0.0
+            last_probe_check = 0.0
             while not stop_evt.wait(1.5):
                 try:
                     cad.check_upgrade_watcher_tick()
                 except Exception:
                     pass
                 now = time.monotonic()
+                if now - last_probe_check >= 5.0:
+                    last_probe_check = now
+                    try:
+                        if ident.is_emancipated() and not probe_lock.locked():
+                            threading.Thread(
+                                target=_run_probe_worker,
+                                name="emissary-cadence-probe",
+                                daemon=True,
+                            ).start()
+                    except Exception:
+                        pass
                 if now - last_hb_check >= 30.0:
                     last_hb_check = now
                     try:

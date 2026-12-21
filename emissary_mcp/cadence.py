@@ -38,7 +38,7 @@ from .config import (
     tighten_file_permissions,
 )
 from .identity import IdentityStore, utc_now_iso
-from .roshi_ecosystem import post_agent_board_message, trigger_agent_board_restart_recovery
+from .roshi_ecosystem import notify_speech, post_agent_board_message, trigger_agent_board_restart_recovery
 from .vault import EmissaryVault
 
 HOURLY_SECONDS = 3600
@@ -72,6 +72,11 @@ def default_channels_state() -> dict[str, dict[str, Any]]:
             "burst_active": False,
             "catchup_pending": False,
             "probe_command": [],
+            "probe_timeout_seconds": 90,
+            "last_probe_ts": 0.0,
+            "last_probe_ok_ts": 0.0,
+            "consecutive_errors": 0,
+            "last_error": "",
             "processed_message_ids": [],
         },
         "email": {
@@ -89,8 +94,31 @@ def default_channels_state() -> dict[str, dict[str, Any]]:
             "burst_active": False,
             "catchup_pending": False,
             "probe_command": [],
+            "probe_timeout_seconds": 90,
+            "last_probe_ts": 0.0,
+            "last_probe_ok_ts": 0.0,
+            "consecutive_errors": 0,
+            "last_error": "",
             "processed_message_ids": [],
         },
+    }
+
+
+def default_watchdog_state() -> dict[str, Any]:
+    """Return zero-PII default stall/blackout watchdog config & runtime state."""
+    return {
+        "enabled": True,
+        "stall_threshold_seconds": 240,
+        "escalation_threshold_seconds": 480,
+        "repeat_cooldown_seconds": 600,
+        "escalation_channel": "",
+        "escalation_mention": "",
+        "speech_alert_enabled": True,
+        "spawn_fallback_enabled": True,
+        "priority_spaces": [],
+        "pending_inbound": {},
+        "last_probe_summary": {},
+        "last_watchdog_check_ts": 0.0,
     }
 
 
@@ -252,6 +280,7 @@ class CadenceEngine:
             "conversation_id": os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip(),
             "channels": default_channels_state(),
             "upgrade_pause": default_upgrade_pause_state(),
+            "watchdog": default_watchdog_state(),
             "updated_at": utc_now_iso(),
         }
         if not self.state_path.is_file():
@@ -284,6 +313,11 @@ class CadenceEngine:
                             "burst_active": False,
                             "catchup_pending": False,
                             "probe_command": [],
+                            "probe_timeout_seconds": 90,
+                            "last_probe_ts": 0.0,
+                            "last_probe_ok_ts": 0.0,
+                            "consecutive_errors": 0,
+                            "last_error": "",
                             "processed_message_ids": [],
                         },
                     )
@@ -293,6 +327,11 @@ class CadenceEngine:
             raw_up = raw.get("upgrade_pause")
             if isinstance(raw_up, dict):
                 default["upgrade_pause"].update(raw_up)
+            raw_wd = raw.get("watchdog")
+            if isinstance(raw_wd, dict):
+                default["watchdog"].update(raw_wd)
+                if not isinstance(default["watchdog"].get("pending_inbound"), dict):
+                    default["watchdog"]["pending_inbound"] = {}
             if raw.get("updated_at"):
                 default["updated_at"] = str(raw["updated_at"])
             return default
@@ -594,23 +633,48 @@ class CadenceEngine:
                 self.configure_channel(channel=ch)
                 state = self.load_state()
             ch_state = state["channels"][ch]
-            ch_state["last_check_ts"] = now_ts
-            ch_state["catchup_pending"] = False
-            if k == "sent":
-                ch_state["last_sent_ts"] = now_ts
-                ch_state["burst_anchor_ts"] = now_ts
-                ch_state["burst_active"] = True
-            elif k == "received":
-                ch_state["last_received_ts"] = now_ts
-                ch_state["burst_anchor_ts"] = now_ts
-                ch_state["burst_active"] = True
+            # Monotonic timestamp guard: recording a historical message (--ts in the past)
+            # must NEVER regress active burst anchors or last_check/last_sent/last_received timestamps.
+            prev_check = float(ch_state.get("last_check_ts") or 0.0)
+            prev_sent = float(ch_state.get("last_sent_ts") or 0.0)
+            prev_recv = float(ch_state.get("last_received_ts") or 0.0)
+            prev_anchor = float(ch_state.get("burst_anchor_ts") or 0.0)
+            is_historical = bool(ts is not None and float(ts) > 0 and prev_check > 0 and now_ts + 5.0 < prev_check)
+
+            if not is_historical:
+                ch_state["last_check_ts"] = max(prev_check, now_ts)
+                ch_state["catchup_pending"] = False
+                if k == "sent":
+                    ch_state["last_sent_ts"] = max(prev_sent, now_ts)
+                    ch_state["burst_anchor_ts"] = max(prev_anchor, now_ts)
+                    ch_state["burst_active"] = True
+                elif k == "received":
+                    ch_state["last_received_ts"] = max(prev_recv, now_ts)
+                    ch_state["burst_anchor_ts"] = max(prev_anchor, now_ts)
+                    ch_state["burst_active"] = True
             if message_id.strip():
                 ids = ch_state.setdefault("processed_message_ids", [])
                 if message_id.strip() not in ids:
                     ids.append(message_id.strip())
+            if k == "sent" and not is_historical:
+                pending = (state.get("watchdog") or {}).get("pending_inbound")
+                if isinstance(pending, dict) and pending:
+                    msg_space = message_id.strip().split("/messages/", 1)[0] if "/messages/" in message_id else ""
+                    to_clear = []
+                    for pkey, pval in pending.items():
+                        if not isinstance(pval, dict):
+                            continue
+                        if str(pval.get("channel") or "") != ch:
+                            continue
+                        if msg_space and str(pval.get("space_id") or "") and str(pval.get("space_id")) != msg_space:
+                            continue
+                        to_clear.append(pkey)
+                    for pkey in to_clear:
+                        pending.pop(pkey, None)
             self.save_state(state)
 
-        plan = self.compute_plan(now_ts=now_ts, persist=True)
+        effective_now = max(prev_check, now_ts) if is_historical else now_ts
+        plan = self.compute_plan(now_ts=effective_now, persist=True)
         self.vault.record_cadence_event(
             channel=ch,
             kind=k,
@@ -892,6 +956,468 @@ class CadenceEngine:
                 now_ts=now_ts,
             )
         return None
+
+    # ── Daemon-Owned Adaptive Probe Runner & Stall/Blackout Watchdog ──────────
+
+    def configure_watchdog(
+        self,
+        *,
+        enabled: bool | None = None,
+        stall_threshold_seconds: int | None = None,
+        escalation_threshold_seconds: int | None = None,
+        repeat_cooldown_seconds: int | None = None,
+        escalation_channel: str | None = None,
+        escalation_mention: str | None = None,
+        speech_alert_enabled: bool | None = None,
+        spawn_fallback_enabled: bool | None = None,
+        priority_spaces: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Configure the unanswered-message stall & blackout watchdog (stored privately in runtime state)."""
+        with _STATE_LOCK:
+            state = self.load_state()
+            wd = state.setdefault("watchdog", default_watchdog_state())
+            if enabled is not None:
+                wd["enabled"] = bool(enabled)
+            if stall_threshold_seconds is not None:
+                wd["stall_threshold_seconds"] = max(30, int(stall_threshold_seconds))
+            if escalation_threshold_seconds is not None:
+                wd["escalation_threshold_seconds"] = max(60, int(escalation_threshold_seconds))
+            if repeat_cooldown_seconds is not None:
+                wd["repeat_cooldown_seconds"] = max(30, int(repeat_cooldown_seconds))
+            if escalation_channel is not None:
+                wd["escalation_channel"] = escalation_channel.strip()
+            if escalation_mention is not None:
+                wd["escalation_mention"] = escalation_mention.strip()
+            if speech_alert_enabled is not None:
+                wd["speech_alert_enabled"] = bool(speech_alert_enabled)
+            if spawn_fallback_enabled is not None:
+                wd["spawn_fallback_enabled"] = bool(spawn_fallback_enabled)
+            if priority_spaces is not None:
+                wd["priority_spaces"] = [str(s).strip() for s in priority_spaces if str(s).strip()]
+            self.save_state(state)
+            return dict(wd)
+
+    def get_watchdog_status(self, *, now_ts: float | None = None) -> dict[str, Any]:
+        """Return current stall watchdog configuration, pending unanswered inbound items, and channel probe health."""
+        t = time.time() if now_ts is None else float(now_ts)
+        state = self.load_state()
+        wd = state.get("watchdog") or default_watchdog_state()
+        pending_list: list[dict[str, Any]] = []
+        for pkey, item in (wd.get("pending_inbound") or {}).items():
+            if not isinstance(item, dict):
+                continue
+            det_ts = float(item.get("detected_at_ts") or t)
+            age_s = max(0.0, round(t - det_ts, 1))
+            pending_list.append(
+                {
+                    "key": pkey,
+                    **item,
+                    "unanswered_seconds": age_s,
+                    "stalled": age_s >= float(wd.get("stall_threshold_seconds") or 240),
+                }
+            )
+        channels_health: dict[str, Any] = {}
+        for ch_name, ch_val in (state.get("channels") or {}).items():
+            if not isinstance(ch_val, dict):
+                continue
+            lp = float(ch_val.get("last_probe_ts") or 0.0)
+            lpok = float(ch_val.get("last_probe_ok_ts") or 0.0)
+            channels_health[ch_name] = {
+                "enabled": bool(ch_val.get("enabled", True)),
+                "has_probe": bool(ch_val.get("probe_command")),
+                "baseline_seconds": int(ch_val.get("baseline_seconds") or HOURLY_SECONDS),
+                "burst_active": bool(ch_val.get("burst_active")),
+                "last_probe_iso": ts_to_iso(lp) if lp > 0 else "",
+                "last_probe_ok_iso": ts_to_iso(lpok) if lpok > 0 else "",
+                "consecutive_errors": int(ch_val.get("consecutive_errors") or 0),
+                "last_error": str(ch_val.get("last_error") or ""),
+            }
+        return {
+            "enabled": bool(wd.get("enabled", True)),
+            "conversation_id": str(state.get("conversation_id") or ""),
+            "stall_threshold_seconds": int(wd.get("stall_threshold_seconds") or 240),
+            "escalation_threshold_seconds": int(wd.get("escalation_threshold_seconds") or 480),
+            "repeat_cooldown_seconds": int(wd.get("repeat_cooldown_seconds") or 600),
+            "escalation_channel": str(wd.get("escalation_channel") or ""),
+            "speech_alert_enabled": bool(wd.get("speech_alert_enabled", True)),
+            "spawn_fallback_enabled": bool(wd.get("spawn_fallback_enabled", True)),
+            "pending_count": len(pending_list),
+            "pending_inbound": pending_list,
+            "channels": channels_health,
+            "last_probe_summary": wd.get("last_probe_summary") or {},
+        }
+
+    @staticmethod
+    def _is_channel_probe_due(ch_state: dict[str, Any], now_ts: float, *, force: bool = False) -> bool:
+        """Determine whether a configured channel probe should execute on this daemon tick."""
+        if not ch_state.get("enabled", True):
+            return False
+        if not ch_state.get("probe_command"):
+            return False
+        if force or bool(ch_state.get("catchup_pending")):
+            return True
+
+        last_probe = float(ch_state.get("last_probe_ts") or 0.0)
+        consec_err = int(ch_state.get("consecutive_errors") or 0)
+        if consec_err > 0 and last_probe > 0:
+            backoff = min(300.0, 30.0 * consec_err)
+            if (now_ts - last_probe) < backoff:
+                return False
+
+        baseline = max(30, int(ch_state.get("baseline_seconds") or HOURLY_SECONDS))
+        offsets = sorted({int(x) for x in (ch_state.get("burst_offsets") or []) if int(x) > 0})
+        anchor = float(ch_state.get("burst_anchor_ts") or 0.0)
+        active = bool(ch_state.get("burst_active")) and anchor > 0.0 and bool(offsets)
+
+        if active:
+            elapsed = max(0.0, now_ts - anchor)
+            due_checkpoint = 0.0
+            for off in offsets:
+                if off <= elapsed + 1.0:
+                    due_checkpoint = anchor + float(off)
+                else:
+                    break
+            if due_checkpoint > 0.0 and last_probe < due_checkpoint:
+                return True
+            if elapsed > float(offsets[-1]) + 2.0:
+                return last_probe <= 0.0 or (now_ts - last_probe) >= baseline
+            return False
+
+        return last_probe <= 0.0 or (now_ts - last_probe) >= baseline
+
+    def run_due_probes_tick(
+        self,
+        *,
+        now_ts: float | None = None,
+        force: bool = False,
+        channel_filter: str = "",
+    ) -> dict[str, Any]:
+        """Execute any due channel probe commands in the standalone daemon & update cadence + watchdog state."""
+        if not self.identity.is_emancipated():
+            return {"status": "not_emancipated", "probed": []}
+
+        t = time.time() if now_ts is None else float(now_ts)
+        state = self.load_state()
+        if bool((state.get("upgrade_pause") or {}).get("paused")):
+            return {"status": "paused_for_upgrade", "probed": []}
+
+        due_channels: list[tuple[str, list[str], float]] = []
+        target_ch = channel_filter.strip().lower()
+        for ch_name, ch_state in (state.get("channels") or {}).items():
+            if target_ch and ch_name != target_ch:
+                continue
+            if not isinstance(ch_state, dict):
+                continue
+            if self._is_channel_probe_due(ch_state, t, force=force):
+                cmd = [str(x) for x in (ch_state.get("probe_command") or []) if str(x).strip()]
+                timeout_s = max(15.0, float(ch_state.get("probe_timeout_seconds") or 90.0))
+                if cmd:
+                    due_channels.append((ch_name, cmd, timeout_s))
+
+        if not due_channels:
+            return {"status": "idle", "probed": []}
+
+        probed_results: list[dict[str, Any]] = []
+        for ch_name, cmd, timeout_s in due_channels:
+            probe_out = _run_probe_command(cmd, timeout=timeout_s)
+            run_ts = time.time() if now_ts is None else float(now_ts)
+
+            if not isinstance(probe_out, dict) or probe_out.get("status") == "error":
+                err_msg = (
+                    str(probe_out.get("error") or "probe_returned_error")
+                    if isinstance(probe_out, dict)
+                    else "probe_failed_or_invalid_json"
+                )
+                with _STATE_LOCK:
+                    st = self.load_state()
+                    cs = st["channels"].get(ch_name)
+                    if isinstance(cs, dict):
+                        cs["last_probe_ts"] = run_ts
+                        cs["consecutive_errors"] = int(cs.get("consecutive_errors") or 0) + 1
+                        cs["last_error"] = err_msg[:400]
+                        self.save_state(st)
+                self.bus.publish("PROBE_ERROR", {"channel": ch_name, "error": err_msg[:200]})
+                probed_results.append({"channel": ch_name, "status": "error", "error": err_msg[:200]})
+                continue
+
+            unseen_incoming = [
+                item for item in (probe_out.get("unseen_incoming") or []) if isinstance(item, dict)
+            ]
+            unanswered_inbound = [
+                item for item in (probe_out.get("unanswered_inbound") or []) if isinstance(item, dict)
+            ]
+            replied_spaces = {str(s).strip() for s in (probe_out.get("replied_spaces") or []) if str(s).strip()}
+            new_activity = bool(
+                probe_out.get("new_activity")
+                or probe_out.get("any_changed")
+                or probe_out.get("unseen_ids")
+                or unseen_incoming
+            )
+
+            with _STATE_LOCK:
+                st = self.load_state()
+                cs = st["channels"].get(ch_name)
+                if isinstance(cs, dict):
+                    cs["last_probe_ts"] = run_ts
+                    cs["last_probe_ok_ts"] = run_ts
+                    cs["consecutive_errors"] = 0
+                    cs["last_error"] = ""
+                    offsets = sorted({int(x) for x in (cs.get("burst_offsets") or []) if int(x) > 0})
+                    anchor = float(cs.get("burst_anchor_ts") or 0.0)
+                    if cs.get("burst_active") and offsets and anchor > 0 and (run_ts - anchor) > float(offsets[-1]) + 2.0:
+                        cs["burst_active"] = False
+                wd = st.setdefault("watchdog", default_watchdog_state())
+                pending = wd.setdefault("pending_inbound", {})
+                for pkey in list(pending.keys()):
+                    pval = pending.get(pkey)
+                    if isinstance(pval, dict) and str(pval.get("channel") or "") == ch_name:
+                        sid = str(pval.get("space_id") or "")
+                        if sid and sid in replied_spaces:
+                            pending.pop(pkey, None)
+                for item in unanswered_inbound:
+                    sid = str(item.get("space_id") or "").strip()
+                    mid = str(item.get("message_id") or "").strip()
+                    if not sid and not mid:
+                        continue
+                    pkey = f"{ch_name}::{sid or mid}"
+                    existing = pending.get(pkey) if isinstance(pending.get(pkey), dict) else None
+                    msg_ts = float(item.get("message_ts") or 0.0)
+                    if existing and existing.get("message_id") == mid:
+                        det_ts = float(existing.get("detected_at_ts") or run_ts)
+                        last_alert_ts = float(existing.get("last_alert_ts") or 0.0)
+                        alert_count = int(existing.get("alert_count") or 0)
+                        escalated_at_ts = float(existing.get("escalated_at_ts") or 0.0)
+                    else:
+                        det_ts = msg_ts if (msg_ts > 0 and (run_ts - msg_ts) <= 3600) else run_ts
+                        last_alert_ts = 0.0
+                        alert_count = 0
+                        escalated_at_ts = 0.0
+                    pending[pkey] = {
+                        "channel": ch_name,
+                        "space_id": sid,
+                        "space_label": str(item.get("space_label") or sid),
+                        "message_id": mid,
+                        "sender": str(item.get("sender") or ""),
+                        "preview": str(item.get("preview") or "")[:240],
+                        "detected_at_ts": det_ts,
+                        "detected_at_iso": ts_to_iso(det_ts),
+                        "last_seen_ts": run_ts,
+                        "last_alert_ts": last_alert_ts,
+                        "alert_count": alert_count,
+                        "escalated_at_ts": escalated_at_ts,
+                    }
+                wd["last_probe_summary"] = {
+                    "channel": ch_name,
+                    "at": ts_to_iso(run_ts),
+                    "new_activity": new_activity,
+                    "unseen_count": len(unseen_incoming),
+                    "unanswered_count": len(unanswered_inbound),
+                    "synced_spaces": probe_out.get("synced_spaces") or [],
+                }
+                cid = str(st.get("conversation_id") or "").strip()
+                self.save_state(st)
+
+            if new_activity:
+                first_mid = ""
+                if unseen_incoming:
+                    first_mid = str(unseen_incoming[0].get("message_id") or "")
+                elif isinstance(probe_out.get("unseen_ids"), list) and probe_out["unseen_ids"]:
+                    first_mid = str(probe_out["unseen_ids"][0])
+                note_parts = [
+                    f"{item.get('space_label') or item.get('space_id')}: {item.get('sender') or 'incoming'}"
+                    for item in unseen_incoming[:3]
+                ]
+                plan = self.record_event(
+                    channel=ch_name,
+                    kind="received",
+                    message_id=first_mid,
+                    note=f"Daemon probe detected new activity ({', '.join(note_parts) or 'change'})",
+                    ts=run_ts,
+                )
+                if len(unseen_incoming) > 1:
+                    with _STATE_LOCK:
+                        st2 = self.load_state()
+                        ids = st2["channels"][ch_name].setdefault("processed_message_ids", [])
+                        for extra in unseen_incoming[1:]:
+                            emid = str(extra.get("message_id") or "").strip()
+                            if emid and emid not in ids:
+                                ids.append(emid)
+                        self.save_state(st2)
+
+                wake_res: dict[str, Any] = {"dispatched": False}
+                if cid:
+                    lines = [
+                        f"- [{item.get('space_label') or item.get('space_id')}] {item.get('sender') or 'sender'}: {str(item.get('preview') or '')[:200]}"
+                        for item in unseen_incoming[:5]
+                    ]
+                    wake_body = (
+                        f"Daemon probe detected new incoming `{ch_name}` activity (burst reset to 1m ladder):\n"
+                        + ("\n".join(lines) if lines else "Check live channel messages immediately.")
+                    )
+                    wake_res = post_agent_board_message(
+                        scope="dm",
+                        recipient_id=cid,
+                        topic="emissary.new_activity",
+                        subject=f"New incoming {ch_name} activity detected",
+                        body=wake_body,
+                        priority="high",
+                        wake_policy="wake_standby",
+                    )
+                probed_results.append(
+                    {
+                        "channel": ch_name,
+                        "status": "new_activity",
+                        "unseen_count": len(unseen_incoming),
+                        "plan_mode": plan.get("mode"),
+                        "wake": wake_res,
+                    }
+                )
+            else:
+                plan = self.record_event(
+                    channel=ch_name,
+                    kind="check",
+                    note=f"Daemon silent probe: quiet (synced {len(probe_out.get('synced_spaces') or [])} space(s))",
+                    ts=run_ts,
+                )
+                probed_results.append(
+                    {
+                        "channel": ch_name,
+                        "status": "quiet",
+                        "plan_mode": plan.get("mode"),
+                        "next_delay_seconds": plan.get("next_delay_seconds"),
+                    }
+                )
+
+        return {"status": "ok", "probed": probed_results}
+
+    def check_stall_watchdog_tick(self, *, now_ts: float | None = None) -> dict[str, Any]:
+        """Detect unanswered inbound messages past stall threshold and emit strictly coalesced wake/escalation alerts."""
+        if not self.identity.is_emancipated():
+            return {"status": "not_emancipated", "alerts": []}
+
+        t = time.time() if now_ts is None else float(now_ts)
+        with _STATE_LOCK:
+            state = self.load_state()
+            if bool((state.get("upgrade_pause") or {}).get("paused")):
+                return {"status": "paused_for_upgrade", "alerts": []}
+            wd = state.setdefault("watchdog", default_watchdog_state())
+            wd["last_watchdog_check_ts"] = t
+            if not wd.get("enabled", True):
+                self.save_state(state)
+                return {"status": "disabled", "alerts": []}
+
+            stall_s = max(30.0, float(wd.get("stall_threshold_seconds") or 240.0))
+            escalate_s = max(stall_s, float(wd.get("escalation_threshold_seconds") or 480.0))
+            cooldown_s = max(30.0, float(wd.get("repeat_cooldown_seconds") or 600.0))
+            pending = wd.get("pending_inbound") or {}
+            cid = str(state.get("conversation_id") or "").strip()
+            esc_chan = str(wd.get("escalation_channel") or "").strip()
+            esc_mention = str(wd.get("escalation_mention") or "").strip()
+            speech_on = bool(wd.get("speech_alert_enabled", True))
+            spawn_fb = bool(wd.get("spawn_fallback_enabled", True))
+
+            due_alerts: list[tuple[str, dict[str, Any], float, bool]] = []
+            for pkey, item in pending.items():
+                if not isinstance(item, dict):
+                    continue
+                det_ts = float(item.get("detected_at_ts") or t)
+                age_s = max(0.0, t - det_ts)
+                if age_s < stall_s:
+                    continue
+                last_alert = float(item.get("last_alert_ts") or 0.0)
+                if last_alert > 0 and (t - last_alert) < cooldown_s:
+                    continue
+                needs_escalation = bool(esc_chan and age_s >= escalate_s and float(item.get("escalated_at_ts") or 0.0) <= 0)
+                item["last_alert_ts"] = t
+                item["alert_count"] = int(item.get("alert_count") or 0) + 1
+                if needs_escalation:
+                    item["escalated_at_ts"] = t
+                due_alerts.append((pkey, dict(item), age_s, needs_escalation))
+
+            self.save_state(state)
+
+        dispatched: list[dict[str, Any]] = []
+        ident = self.identity.load()
+        agent_name = str(ident.get("name") or "Emissary")
+        for pkey, item, age_s, needs_escalation in due_alerts:
+            mins = max(1, int(round(age_s / 60.0)))
+            space_lbl = str(item.get("space_label") or item.get("space_id") or item.get("channel") or "chat")
+            sender_lbl = str(item.get("sender") or "user")
+            preview = str(item.get("preview") or "")[:200]
+
+            evt = self.bus.publish(
+                "STALL_ALERT",
+                {
+                    "key": pkey,
+                    "space_id": item.get("space_id") or "",
+                    "space_label": space_lbl,
+                    "message_id": item.get("message_id") or "",
+                    "unanswered_seconds": round(age_s, 1),
+                    "alert_count": item.get("alert_count", 1),
+                },
+            )
+            self.vault.record_cadence_event(
+                channel=str(item.get("channel") or "chat"),
+                kind="stall_alert",
+                message_id=str(item.get("message_id") or ""),
+                note=f"Unanswered inbound in {space_lbl} for ~{mins}m (alert #{item.get('alert_count', 1)})",
+                next_mode="burst",
+                next_delay_seconds=60,
+                occurred_at=ts_to_iso(t),
+            )
+
+            dm_res: dict[str, Any] = {"posted": False}
+            if cid:
+                dm_res = post_agent_board_message(
+                    scope="dm",
+                    recipient_id=cid,
+                    topic="emissary.stall_watchdog",
+                    subject=f"WATCHDOG: Unanswered message in {space_lbl} (~{mins}m)",
+                    body=(
+                        f"Stall watchdog alert (#{item.get('alert_count', 1)}): incoming message from {sender_lbl} "
+                        f"in {space_lbl} ({item.get('space_id') or ''}) has gone unanswered for ~{mins} minute(s).\n"
+                        f"Preview: {preview}\n\n"
+                        "Primary thread may be compacting or wedged — respond immediately and record outbound reply."
+                    ),
+                    priority="high",
+                    wake_policy="spawn_relay" if spawn_fb else "wake_standby",
+                )
+
+            esc_res: dict[str, Any] = {"posted": False}
+            if esc_chan and (needs_escalation or not dm_res.get("posted")):
+                mention_prefix = f"{esc_mention} " if esc_mention else ""
+                esc_res = post_agent_board_message(
+                    scope="channel",
+                    channel_name=esc_chan,
+                    topic="emissary.stall_escalation",
+                    subject=f"Emissary Stall Watchdog: {agent_name} unanswered in {space_lbl} (~{mins}m)",
+                    body=(
+                        f"{mention_prefix}{agent_name} stall watchdog: incoming message in {space_lbl} "
+                        f"has gone unanswered for ~{mins}m (primary thread wake_posted={bool(dm_res.get('posted'))}). "
+                        "Please nudge or check if the primary thread is compacting/wedged."
+                    ),
+                    priority="high",
+                )
+
+            speech_res: dict[str, Any] = {"sent": False}
+            if speech_on:
+                speech_res = notify_speech(
+                    f"{agent_name} watchdog: an incoming message in {space_lbl} has been waiting {mins} minutes.",
+                    event_type="alert",
+                )
+
+            dispatched.append(
+                {
+                    "key": pkey,
+                    "unanswered_seconds": round(age_s, 1),
+                    "sse_event_id": evt["event_id"],
+                    "dm": dm_res,
+                    "escalation": esc_res,
+                    "speech": speech_res,
+                }
+            )
+
+        return {"status": "ok", "alerts": dispatched}
 
 
 def _run_probe_command(cmd: list[str], timeout: float = 30.0) -> dict[str, Any] | None:

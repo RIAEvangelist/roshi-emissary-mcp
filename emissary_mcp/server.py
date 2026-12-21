@@ -221,6 +221,12 @@ def manage_cadence(
     baseline_seconds: int | None = None,
     min_delay_seconds: int | None = None,
     enabled: bool | None = None,
+    probe_command: list[str] | None = None,
+    stall_threshold_seconds: int | None = None,
+    escalation_threshold_seconds: int | None = None,
+    repeat_cooldown_seconds: int | None = None,
+    escalation_channel: str | None = None,
+    escalation_mention: str | None = None,
     reason: str = "Planned host upgrade/restart",
     expected_downtime_seconds: int = 120,
     host_type: str = "antigravity",
@@ -250,8 +256,25 @@ def manage_cadence(
                 baseline_seconds=baseline_seconds,
                 min_delay_seconds=min_delay_seconds,
                 enabled=enabled,
+                probe_command=probe_command,
             )
             return _j({"status": "configured", "channel": cfg})
+        if act == "watchdog_status":
+            return _j(cad.get_watchdog_status())
+        if act == "configure_watchdog":
+            wd = cad.configure_watchdog(
+                enabled=enabled,
+                stall_threshold_seconds=stall_threshold_seconds,
+                escalation_threshold_seconds=escalation_threshold_seconds,
+                repeat_cooldown_seconds=repeat_cooldown_seconds,
+                escalation_channel=escalation_channel,
+                escalation_mention=escalation_mention,
+            )
+            return _j({"status": "configured", "watchdog": wd})
+        if act == "run_probe":
+            res = cad.run_due_probes_tick(force=True, channel_filter=channel if channel else "")
+            wd = cad.check_stall_watchdog_tick()
+            return _j({"probe": res, "watchdog": wd})
         if act == "pause_for_upgrade":
             return _j(
                 cad.pause_for_upgrade(
