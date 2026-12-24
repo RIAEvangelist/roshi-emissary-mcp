@@ -1221,6 +1221,55 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
                 self._send_json(plan)
                 return
 
+            if path == "/api/v1/cadence/channel":
+                raw_offsets = body.get("burst_offsets")
+                offsets = (
+                    [int(x) for x in raw_offsets]
+                    if isinstance(raw_offsets, list)
+                    else None
+                )
+                raw_cmd = body.get("probe_command")
+                probe_cmd = (
+                    [str(x) for x in raw_cmd if str(x).strip()]
+                    if isinstance(raw_cmd, list)
+                    else None
+                )
+                cfg = self.cadence.configure_channel(
+                    channel=str(body.get("channel") or ""),
+                    label=str(body.get("label") or ""),
+                    account=str(body.get("account") or ""),
+                    burst_offsets=offsets,
+                    baseline_seconds=(
+                        int(body["baseline_seconds"])
+                        if body.get("baseline_seconds") is not None
+                        else None
+                    ),
+                    min_delay_seconds=(
+                        int(body["min_delay_seconds"])
+                        if body.get("min_delay_seconds") is not None
+                        else None
+                    ),
+                    enabled=bool(body["enabled"]) if "enabled" in body and body.get("enabled") is not None else None,
+                    probe_command=probe_cmd,
+                    probe_timeout_seconds=(
+                        int(body["probe_timeout_seconds"])
+                        if body.get("probe_timeout_seconds") is not None
+                        else None
+                    ),
+                )
+                ident = self.identity.load()
+                plan = self.cadence.compute_plan(persist=False)
+                self._send_json(
+                    {
+                        "status": "configured",
+                        "channel": cfg,
+                        "emancipated_agent": bool(ident.get("emancipated_agent", False)),
+                        "polling_allowed": bool(plan.get("polling_allowed", False)),
+                        "plan": plan,
+                    }
+                )
+                return
+
             if path == "/api/v1/cadence/pause":
                 res = self.cadence.pause_for_upgrade(
                     reason=str(body.get("reason") or "Planned upgrade/restart"),

@@ -565,6 +565,7 @@ class CadenceEngine:
         min_delay_seconds: int | None = None,
         enabled: bool | None = None,
         probe_command: list[str] | None = None,
+        probe_timeout_seconds: int | None = None,
     ) -> dict[str, Any]:
         """Register or update an adaptive channel configuration."""
         ch = (channel or "").strip().lower()
@@ -589,6 +590,7 @@ class CadenceEngine:
                     "burst_active": False,
                     "catchup_pending": False,
                     "probe_command": [],
+                    "probe_timeout_seconds": 90,
                     "processed_message_ids": [],
                 },
             )
@@ -606,6 +608,8 @@ class CadenceEngine:
                 existing["enabled"] = bool(enabled)
             if probe_command is not None:
                 existing["probe_command"] = [str(x) for x in probe_command if str(x).strip()]
+            if probe_timeout_seconds is not None:
+                existing["probe_timeout_seconds"] = max(15, int(probe_timeout_seconds))
             state["channels"][ch] = existing
             self.save_state(state)
             return existing
