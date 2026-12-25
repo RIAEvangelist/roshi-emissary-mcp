@@ -48,7 +48,7 @@ from .hosting import (
 )
 from .identity import EmancipatedGateError, IdentityStore
 from .importers import import_legacy_state
-from .lan_share import bind_http_server_with_fallback, wrap_handler_with_lan_share
+from .lan_share import bind_http_server_with_fallback, enforce_handler_http_security, wrap_handler_with_lan_share
 from .roshi_ecosystem import get_ecosystem_status, register_with_server_manager
 from .vault import EmissaryVault
 
@@ -1173,6 +1173,44 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         return
 
+    def send_response(self, code: int, message: str | None = None) -> None:
+        self._rsh_nosniff_sent = False
+        super().send_response(code, message)
+
+    def send_header(self, keyword: str, value: str) -> None:
+        if str(keyword or "").strip().lower() == "x-content-type-options":
+            self._rsh_nosniff_sent = True
+        super().send_header(keyword, value)
+
+    def end_headers(self) -> None:
+        if not getattr(self, "_rsh_capturing_html", False):
+            if not getattr(self, "_rsh_nosniff_sent", False):
+                self._rsh_nosniff_sent = True
+                self.send_header("X-Content-Type-Options", "nosniff")
+            if (
+                not getattr(self, "_rsh_cors_injected", False)
+                and getattr(self, "_rsh_cors_origin", None)
+            ):
+                self._rsh_cors_injected = True
+                self.send_header("Access-Control-Allow-Origin", str(self._rsh_cors_origin))
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Credentials", "true")
+        super().end_headers()
+
+    def _enforce_http_security(self, method: str, path: str) -> bool:
+        cfg = load_hosting_config(self.vault.config_dir)
+        return enforce_handler_http_security(
+            self,
+            method,
+            path,
+            local_hostname=CANONICAL_HOSTNAME,
+            intranet_enabled=(str(cfg.get("mode") or "local_only") == "intranet"),
+        )
+
+    def do_OPTIONS(self) -> None:
+        path = urllib.parse.urlparse(self.path).path
+        self._enforce_http_security("OPTIONS", path)
+
     def _send_json(self, obj: Any, status: int = 200) -> None:
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -1246,6 +1284,8 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
+        if not self._enforce_http_security("GET", path):
+            return
 
         if path == "/api/v1/health":
             ident = self.identity.load()
@@ -1360,6 +1400,8 @@ class _EmissaryHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._enforce_http_security("POST", path):
+            return
         body = self._read_json()
 
         if not self._check_access(host_only=True):
