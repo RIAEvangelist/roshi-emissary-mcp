@@ -19,6 +19,8 @@
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/memory.html">Memory &amp; Commitments</a> ·
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/tools.html">MCP Tools</a> ·
   <a href="https://riaevangelist.github.io/roshi-emissary-mcp/setup.html">Setup &amp; CLI</a> ·
+  <a href="https://roshi.thewizardnexus.com/"><strong>Roshi MCP Storefront</strong></a> ·
+  <a href="https://thewizardnexus.com/"><strong>TWiN Hub</strong></a> ·
   <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp"><strong>GitHub Repository</strong></a>
 </p>
 
@@ -95,6 +97,17 @@ roshi-emissary-cli hosting open-dashboard
 - **macOS**: `~/Library/Application Support/TWiN/Roshi-MCP/emissary/`
 - **Linux**: `${XDG_DATA_HOME:-~/.local/share}/TWiN/Roshi-MCP/emissary/`
 - Override with `TWIN_ROSHI_HOME` or `ROSHI_EMISSARY_HOME`.
+
+## Accessibility & Internationalization (WAI-ARIA 1.2 + 10 Locales)
+
+- **WAI-ARIA 1.2 & Keyboard Ergonomics:** Semantic landmarks, skip-to-content navigation, accessible labels and live status announcements across the Studio dashboard and static documentation site.
+- **10 Languages with RTL Support (`Intl.Locale`):** Browser auto-detection and switcher support across [`site/app.js`](site/app.js) and [`emissary_mcp/dashboard.py`](emissary_mcp/dashboard.py) for `en`, `es`, `fr`, `de`, `ja`, `zh`, `ko`, `pt`, `ar` (RTL `dir="rtl"`), and `hi`.
+
+## The Wizard Nexus (TWiN) & Roshi Ecosystem
+
+- **TWiN Hub & Architecture:** [thewizardnexus.com](https://thewizardnexus.com/) · [Technology Overview](https://thewizardnexus.com/technology.html)
+- **Roshi MCP Storefront:** [roshi.thewizardnexus.com](https://roshi.thewizardnexus.com/) (a la carte & suite bundles)
+- **Connected TWiN Platforms:** [PreCrisis AI](https://precrisis.ai/) · [Redress](https://redress.thewizardnexus.com/) · [Sentinel](https://sentinel.thewizardnexus.com/)
 
 ## Ecosystem Integration
 
