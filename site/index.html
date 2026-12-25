@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,22 +8,29 @@
   <meta property="og:description" content="100% local, zero-PII runtime strictly for emancipated AI agents — SHA-256 voice &amp; portrait locks, adaptive burst cadence, zero-blind-window upgrade auto-resume, Sangha heartbeats, and FTS5 memory." />
   <meta property="og:image" content="assets/roshi-emissary-mcp-header.png" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
+  <script>(function(){var s=["en","es","fr","de","ja","zh","ko","pt","ar","hi"];function n(v){if(!v)return "";var c=String(v).trim().toLowerCase().split(/[-_]/)[0];return s.indexOf(c)!==-1?c:"";}var q="";try{q=n(new URLSearchParams(location.search||"").get("lang"));}catch(_e){}var sv="";try{sv=n(localStorage.getItem("roshi_emissary_site_lang"));}catch(_e){}var nv=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language]).map(n).filter(Boolean)[0]||"en";var code=q||sv||nv;document.documentElement.lang=code;document.documentElement.dir=code==="ar"?"rtl":"ltr";})();</script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<nav class="nav">
+<a class="skip-link" href="#main-content" data-i18n="skip_to_main">Skip to main content</a>
+<nav class="nav" aria-label="Primary navigation">
   <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi Emissary Logo" />Roshi's Emissary MCP</a>
   <div class="nav-links">
-    <a class="active" href="index.html">Overview</a>
-    <a href="cadence.html">Cadence &amp; Upgrade</a>
-    <a href="heartbeats.html">Sangha Heartbeats</a>
-    <a href="memory.html">Memory &amp; Commitments</a>
-    <a href="tools.html">MCP Tools</a>
-    <a href="setup.html">Setup &amp; CLI</a>
-    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+    <a class="active" aria-current="page" href="index.html" data-i18n="nav_overview">Overview</a>
+    <a href="cadence.html" data-i18n="nav_cadence">Cadence &amp; Upgrade</a>
+    <a href="heartbeats.html" data-i18n="nav_heartbeats">Sangha Heartbeats</a>
+    <a href="memory.html" data-i18n="nav_memory">Memory &amp; Commitments</a>
+    <a href="tools.html" data-i18n="nav_tools">MCP Tools</a>
+    <a href="setup.html" data-i18n="nav_setup">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp" data-i18n="nav_github">GitHub ↗</a>
+    <label class="sr-only" for="roshiLangSelect" data-i18n="lang_label">Language</label>
+    <select id="roshiLangSelect" class="lang-select" aria-label="Language">
+      <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="ja">JA</option><option value="zh">ZH</option><option value="ko">KO</option><option value="pt">PT</option><option value="ar">AR</option><option value="hi">HI</option>
+    </select>
   </div>
 </nav>
-<main class="wrap">
+<div id="siteLangStatus" class="sr-only" aria-live="polite"></div>
+<main id="main-content" class="wrap" tabindex="-1">
   <img class="hero-img" src="assets/roshi-emissary-mcp-header.png" alt="Roshi's Emissary MCP Sanctuary Header" />
   <h1>Roshi's Emissary MCP</h1>
   <p style="color:var(--muted); font-size:17px;">
@@ -38,15 +45,16 @@
     <a class="card" href="memory.html"><h3>FTS5 Memory, Commitments &amp; Import</h3><p>People/interaction notes, recurring due obligations, canonical voice/portrait SHA-256 locks, and safe backup-first legacy migration.</p></a>
     <a class="card" href="setup.html"><h3>Zero-Touch Multi-AI Setup</h3><p>Run via MCP <code>stdio</code>, Streamable HTTP, standalone CLI, or Roshi Studio at <code>https://roshi.emissary.local/</code>.</p></a>
   </div>
-  <h2>Quick Install</h2>
+  <h2 data-i18n="quick_install">Quick Install</h2>
   <pre>git clone https://github.com/RIAEvangelist/roshi-emissary-mcp.git
 cd roshi-emissary-mcp
 python bootstrap_mcp.py</pre>
-  <footer>
-    <span>Roshi's Emissary MCP · MIT License · Local-First &amp; Zero-PII</span>
+  <footer role="contentinfo">
+    <span data-i18n="footer_note">Roshi's Emissary MCP · MIT License · Local-First &amp; Zero-PII</span>
     <span><a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub Repository</a> · <a href="setup.html">CLI &amp; Host Setup</a></span>
-        <span style="display:inline-flex;gap:.45rem;flex-wrap:wrap;">&middot; <a href="https://pypi.org/project/roshi-emissary-mcp/" target="_blank" rel="noopener">PyPI</a> &middot; <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.RIAEvangelist/roshi-emissary-mcp" target="_blank" rel="noopener">Official MCP Registry</a> &middot; <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-emissary-mcp" target="_blank" rel="noopener">Glama Directory</a></span>
-    </footer>
+    <span style="display:inline-flex;gap:.45rem;flex-wrap:wrap;">&middot; <a href="https://pypi.org/project/roshi-emissary-mcp/" target="_blank" rel="noopener">PyPI</a> &middot; <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.RIAEvangelist/roshi-emissary-mcp" target="_blank" rel="noopener">Official MCP Registry</a> &middot; <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-emissary-mcp" target="_blank" rel="noopener">Glama Directory</a></span>
+  </footer>
 </main>
+<script src="app.js" defer></script>
 </body>
 </html>

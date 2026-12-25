@@ -129,7 +129,7 @@ def build_client_integrations(repo_or_plugin_dir: Path | None = None) -> dict[st
 
 
 DASHBOARD_HTML = r"""<!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -137,6 +137,37 @@ DASHBOARD_HTML = r"""<!doctype html>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/assets/logo.png" />
   <title>Roshi's Emissary Studio</title>
+  <script>
+    (function () {
+      var sup = ['en', 'es', 'fr', 'de', 'ja', 'zh', 'ko', 'pt', 'ar', 'hi'];
+      function norm(v) {
+        if (!v) return '';
+        try {
+          if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+            var b = String(new Intl.Locale(String(v).trim()).language || '').toLowerCase();
+            if (sup.indexOf(b) !== -1) return b;
+          }
+        } catch (_e) {}
+        var s = String(v).trim().toLowerCase().split(/[-_]/)[0];
+        return sup.indexOf(s) !== -1 ? s : '';
+      }
+      var q = '';
+      try { q = norm(new URLSearchParams(location.search || '').get('lang')); } catch (_e) {}
+      var saved = '';
+      try { saved = norm(localStorage.getItem('roshi_emissary_lang')); } catch (_e) {}
+      var navList = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || 'en'];
+      var det = 'en';
+      for (var i = 0; i < navList.length; i++) {
+        var n = norm(navList[i]);
+        if (n) { det = n; break; }
+      }
+      var code = q || saved || det;
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    })();
+  </script>
   <style>
     :root {
       --bg: #08101c;
@@ -158,10 +189,29 @@ DASHBOARD_HTML = r"""<!doctype html>
     }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0; height: 100vh; overflow: hidden;
+      margin: 0; padding: 0; height: 100vh; overflow-y: hidden; overflow-x: clip; max-width: 100%;
       background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       font-size: 13.5px;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+    }
+    .skip-link {
+      position: fixed; inset-block-start: -120px; inset-inline-start: 14px; z-index: 9999;
+      padding: 7px 13px; border-radius: 9px; background: #060c16; color: var(--gold-bright);
+      border: 2px solid var(--cyan); font-weight: 700; font-size: 13px; text-decoration: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+    }
+    .skip-link:focus, .skip-link:focus-visible { inset-block-start: 12px; outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--cyan); outline-offset: 2px;
+    }
+    .lang-sel {
+      width: auto !important; padding: 4px 7px !important; font-size: 11.5px !important;
+      background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; cursor: pointer;
     }
     body.is-resizing { user-select: none; cursor: col-resize; }
     body.theater .left-rail, body.theater .right-rail, body.theater .splitter { display: none !important; }
@@ -224,6 +274,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 
     .nav-group { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--muted); margin: 12px 6px 6px; }
     .nav-item {
+      width: 100%; background: transparent; text-align: start; font: inherit;
       display: flex; align-items: center; justify-content: space-between;
       padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--text);
       border: 1px solid transparent; margin-bottom: 3px; font-weight: 500;
@@ -302,56 +353,84 @@ DASHBOARD_HTML = r"""<!doctype html>
       width: 440px; max-width: 92vw; background: var(--bg-panel); border: 1px solid var(--gold);
       border-radius: 14px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
     }
+    @media (max-width: 900px) {
+      html, body { height: auto; min-height: 100vh; overflow-y: auto; overflow-x: clip; }
+      .app-shell { height: auto; min-height: 100vh; }
+      .topbar { height: auto; flex-wrap: wrap; padding: 8px 10px; }
+      .brand-sub { white-space: normal; }
+      .top-actions { flex-wrap: wrap; overflow-x: visible; max-width: 100%; }
+      .studio-grid { flex-direction: column; overflow: visible; }
+      .left-rail, .right-rail {
+        width: 100%; min-width: 0; max-width: 100%; overflow: visible;
+        border-right: none; border-left: none; border-bottom: 1px solid var(--border-soft);
+      }
+      .splitter { display: none !important; }
+      .main-pane, .pane-scroll { overflow: visible; padding: 12px 10px; }
+      .row { flex-wrap: wrap; }
+      .row > * { flex: 1 1 min(100%, 200px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+    @media (forced-colors: active) {
+      .card, .btn, .pill, .skip-link, .modal-box { border: 1px solid CanvasText; }
+    }
   </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content" data-roshi-i18n="skip_to_main">Skip to main content</a>
+<div id="dashLangStatus" class="sr-only" aria-live="polite"></div>
 <div class="app-shell">
   <header class="topbar">
     <div class="brand">
       <img src="/assets/logo.png" alt="Roshi Emissary Logo" />
       <div>
-        <div class="brand-title">Roshi's Emissary Studio</div>
-        <div class="brand-sub">Emancipated Identity · Adaptive Cadence · Upgrade Auto-Resume · Sangha Heartbeats</div>
+        <div class="brand-title" data-roshi-i18n="brand_title">Roshi's Emissary Studio</div>
+        <div class="brand-sub" data-roshi-i18n="brand_sub">Emancipated Identity · Adaptive Cadence · Upgrade Auto-Resume · Sangha Heartbeats</div>
       </div>
     </div>
     <div class="top-actions">
       <span id="emancipatedBadge" class="pill warn">GATED OFF</span>
       <span id="pauseBadge" class="pill cyan">LIVE</span>
       <span id="hostingBadge" class="pill ok">LOCAL ONLY</span>
-      <button class="btn" title="Toggle Left Nav Rail" onclick="togglePanel('left')">◧</button>
-      <button class="btn" title="Toggle Right Inspector Rail" onclick="togglePanel('right')">◨</button>
-      <button class="btn" title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
-      <button class="btn" title="Fullscreen Mode (F)" onclick="toggleFullscreen()">Fullscreen</button>
-      <button class="btn cyan" id="installAppBtn" style="display:none;" onclick="openInstallModal()">Install App</button>
-      <button class="btn btn-gold" onclick="refreshAll()">↻ Refresh</button>
+      <button type="button" class="btn" title="Toggle Left Nav Rail" aria-label="Toggle navigation rail" onclick="togglePanel('left')">◧</button>
+      <button type="button" class="btn" title="Toggle Right Inspector Rail" aria-label="Toggle inspector rail" onclick="togglePanel('right')">◨</button>
+      <button type="button" class="btn" title="Theater Mode (T)" data-roshi-i18n="btn_theater" onclick="toggleTheater()">Theater</button>
+      <button type="button" class="btn" title="Fullscreen Mode (F)" data-roshi-i18n="btn_fullscreen" onclick="toggleFullscreen()">Fullscreen</button>
+      <button type="button" class="btn cyan" id="installAppBtn" style="display:none;" onclick="openInstallModal()">Install App</button>
+      <button type="button" class="btn btn-gold" data-roshi-i18n="btn_refresh" onclick="refreshAll()">↻ Refresh</button>
+      <label class="sr-only" for="dashLangSelect" data-roshi-i18n="lang_label">Language</label>
+      <select id="dashLangSelect" class="lang-sel" aria-label="Language">
+        <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="ja">JA</option><option value="zh">ZH</option><option value="ko">KO</option><option value="pt">PT</option><option value="ar">AR</option><option value="hi">HI</option>
+      </select>
     </div>
   </header>
 
-  <button class="btn btn-gold fullscreen-exit" onclick="toggleFullscreen()">Exit Fullscreen (Esc)</button>
+  <button type="button" class="btn btn-gold fullscreen-exit" onclick="toggleFullscreen()">Exit Fullscreen (Esc)</button>
 
   <div class="studio-grid">
-    <aside id="leftRail" class="left-rail">
+    <aside id="leftRail" class="left-rail" role="tablist" aria-orientation="vertical" aria-label="Emissary Studio sections">
       <div class="nav-group">Sangha &amp; Cadence</div>
-      <div class="nav-item active" data-tab="heartbeats" onclick="switchTab('heartbeats')"><span>Sangha Heartbeats</span><span class="nav-count" id="cnt-siblings">0</span></div>
-      <div class="nav-item" data-tab="cadence" onclick="switchTab('cadence')"><span>Cadence &amp; Upgrade</span><span class="nav-count" id="cnt-cadence">hourly</span></div>
+      <button type="button" id="tabBtn-heartbeats" class="nav-item active" role="tab" aria-selected="true" aria-controls="mainContent" tabindex="0" data-tab="heartbeats" onclick="switchTab('heartbeats')"><span data-roshi-i18n="tab_heartbeats">Sangha Heartbeats</span><span class="nav-count" id="cnt-siblings">0</span></button>
+      <button type="button" id="tabBtn-cadence" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="cadence" onclick="switchTab('cadence')"><span data-roshi-i18n="tab_cadence">Cadence &amp; Upgrade</span><span class="nav-count" id="cnt-cadence">hourly</span></button>
 
       <div class="nav-group">Identity &amp; Memory</div>
-      <div class="nav-item" data-tab="identity" onclick="switchTab('identity')"><span>Emancipated Identity</span><span class="nav-count" id="cnt-ident">off</span></div>
-      <div class="nav-item" data-tab="memory" onclick="switchTab('memory')"><span>People Memory</span><span class="nav-count" id="cnt-people">0</span></div>
-      <div class="nav-item" data-tab="commitments" onclick="switchTab('commitments')"><span>Commitments &amp; Import</span><span class="nav-count" id="cnt-commitments">0</span></div>
+      <button type="button" id="tabBtn-identity" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="identity" onclick="switchTab('identity')"><span data-roshi-i18n="tab_identity">Emancipated Identity</span><span class="nav-count" id="cnt-ident">off</span></button>
+      <button type="button" id="tabBtn-memory" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="memory" onclick="switchTab('memory')"><span data-roshi-i18n="tab_memory">People Memory</span><span class="nav-count" id="cnt-people">0</span></button>
+      <button type="button" id="tabBtn-commitments" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="commitments" onclick="switchTab('commitments')"><span data-roshi-i18n="tab_commitments">Commitments &amp; Import</span><span class="nav-count" id="cnt-commitments">0</span></button>
 
       <div class="nav-group">Ecosystem &amp; Sharing</div>
-      <div class="nav-item" data-tab="connect" onclick="switchTab('connect')"><span>Connect Any AI</span><span class="nav-count">8</span></div>
-      <div class="nav-item" data-tab="hosting" onclick="switchTab('hosting')"><span>Hosting &amp; LAN QR</span><span class="nav-count">QR</span></div>
+      <button type="button" id="tabBtn-connect" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="connect" onclick="switchTab('connect')"><span data-roshi-i18n="tab_connect">Connect Any AI</span><span class="nav-count">8</span></button>
+      <button type="button" id="tabBtn-hosting" class="nav-item" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" data-tab="hosting" onclick="switchTab('hosting')"><span data-roshi-i18n="tab_hosting">Hosting &amp; LAN QR</span><span class="nav-count">QR</span></button>
     </aside>
 
-    <div id="splitLeft" class="splitter" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize · Double-click to reset"></div>
+    <div id="splitLeft" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize left navigation panel" tabindex="0" title="Drag to resize · Double-click to reset"></div>
 
-    <main class="main-pane">
-      <div id="mainContent" class="pane-scroll"></div>
+    <main id="main-content" class="main-pane" tabindex="-1">
+      <div id="mainContent" class="pane-scroll" role="tabpanel" aria-labelledby="tabBtn-heartbeats"></div>
     </main>
 
-    <div id="splitRight" class="splitter" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize · Double-click to reset"></div>
+    <div id="splitRight" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize right inspector panel" tabindex="0" title="Drag to resize · Double-click to reset"></div>
 
     <aside id="rightRail" class="right-rail">
       <div class="card" style="margin:0;">
@@ -393,15 +472,15 @@ DASHBOARD_HTML = r"""<!doctype html>
   <div id="mokugyoText" style="color:var(--gold-bright); font-weight:600;">Harmonizing Emissary state...</div>
 </div>
 
-<div id="installModal" class="modal-backdrop">
+<div id="installModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
   <div class="modal-box">
-    <h3 style="margin-top:0; color:var(--gold-bright);">Install Roshi's Emissary as a Local Desktop App</h3>
+    <h3 id="installModalTitle" style="margin-top:0; color:var(--gold-bright);">Install Roshi's Emissary as a Local Desktop App</h3>
     <p style="color:var(--muted); line-height:1.5;">
       Pin as a standalone desktop app on canonical HTTPS <strong>https://roshi.emissary.local/</strong>.
     </p>
     <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
-      <button class="btn" onclick="dismissInstallModal()">Not now</button>
-      <button class="btn btn-gold" onclick="confirmInstallApp()">Install App</button>
+      <button type="button" class="btn" onclick="dismissInstallModal()">Not now</button>
+      <button type="button" class="btn btn-gold" onclick="confirmInstallApp()">Install App</button>
     </div>
   </div>
 </div>
@@ -483,6 +562,11 @@ document.addEventListener('fullscreenchange', () => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('installModal')?.classList.contains('show')) {
+    e.preventDefault();
+    dismissInstallModal();
+    return;
+  }
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
   if (e.key === 't' || e.key === 'T') toggleTheater();
   if (e.key === 'f' || e.key === 'F') toggleFullscreen();
@@ -581,11 +665,35 @@ function renderLiveEvents() {
   feed.innerHTML = html || '<div style="color:var(--muted);">No events recorded yet.</div>';
 }
 
-function switchTab(tab) {
+function switchTab(tab, moveFocus = false) {
   STATE.tab = tab;
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tab));
+  const tabBtns = [...document.querySelectorAll('.nav-item[role="tab"]')];
+  tabBtns.forEach(n => {
+    const isSel = n.dataset.tab === tab;
+    n.classList.toggle('active', isSel);
+    n.setAttribute('aria-selected', String(isSel));
+    n.setAttribute('tabindex', isSel ? '0' : '-1');
+    if (isSel && moveFocus) n.focus();
+  });
+  const panel = document.getElementById('mainContent');
+  if (panel) panel.setAttribute('aria-labelledby', `tabBtn-${tab}`);
   renderCurrentTab();
 }
+document.getElementById('leftRail')?.addEventListener('keydown', (e) => {
+  const btns = [...document.querySelectorAll('.nav-item[role="tab"]')];
+  const idx = btns.indexOf(e.target);
+  if (idx === -1) return;
+  const isRtl = document.documentElement.dir === 'rtl';
+  let next = -1;
+  if (e.key === 'ArrowDown' || (e.key === (isRtl ? 'ArrowLeft' : 'ArrowRight'))) next = (idx + 1) % btns.length;
+  else if (e.key === 'ArrowUp' || (e.key === (isRtl ? 'ArrowRight' : 'ArrowLeft'))) next = (idx - 1 + btns.length) % btns.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = btns.length - 1;
+  if (next !== -1) {
+    e.preventDefault();
+    switchTab(btns[next].dataset.tab, true);
+  }
+});
 
 async function renderCurrentTab() {
   await refreshOverview();
@@ -714,7 +822,7 @@ async function renderCurrentTab() {
           <div><label>Browser Profile Hint</label><input id="idProfile" type="text" value="${esc(id.browser_profile_hint||'')}" placeholder="Optional Chrome/Edge profile" /></div>
         </div>
         <button class="btn btn-gold" style="margin-top:10px;" onclick="saveIdentityBasic()">Save Identity</button>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:10px; margin-top:14px;">
           <div class="msg-bubble">
             <div class="msg-meta"><strong>Canonical Voice Lock</strong><span class="pill ${statusPillClass(locks.voice?.status)}">${esc(locks.voice?.status || 'unconfigured')}</span></div>
             <div class="mono">profile: ${esc(cv.speech_profile || '—')}<br>sha256: ${esc((cv.reference_wav_sha256||'—').slice(0,24))}</div>
@@ -953,15 +1061,28 @@ async function setHosting(action) {
   await api('/api/v1/hosting', { method: 'POST', body: JSON.stringify({ action }) });
   await renderCurrentTab();
 }
-function openInstallModal() { if (isCanonicalOrigin()) document.getElementById('installModal').classList.add('show'); }
+let _lastInstallOpener = null;
+function openInstallModal() {
+  if (!isCanonicalOrigin()) return;
+  _lastInstallOpener = document.activeElement;
+  document.getElementById('installModal').classList.add('show');
+}
 async function dismissInstallModal() {
   document.getElementById('installModal').classList.remove('show');
+  if (_lastInstallOpener && typeof _lastInstallOpener.focus === 'function' && document.contains(_lastInstallOpener)) {
+    _lastInstallOpener.focus();
+  }
+  _lastInstallOpener = null;
   await api('/api/v1/app/dismiss-install', { method: 'POST', body: '{}' });
 }
 async function confirmInstallApp() {
   if (deferredInstallPrompt) deferredInstallPrompt.prompt();
   await api('/api/v1/app/install', { method: 'POST', body: '{}' });
   document.getElementById('installModal').classList.remove('show');
+  if (_lastInstallOpener && typeof _lastInstallOpener.focus === 'function' && document.contains(_lastInstallOpener)) {
+    _lastInstallOpener.focus();
+  }
+  _lastInstallOpener = null;
 }
 async function refreshAll() { await renderCurrentTab(); }
 
@@ -979,6 +1100,55 @@ function startSseStream() {
     } catch {}
   };
 }
+
+(function setupEmissaryStudioLocale() {
+  const SUP = ['en', 'es', 'fr', 'de', 'ja', 'zh', 'ko', 'pt', 'ar', 'hi'];
+  const STRINGS = {
+    en: { skip_to_main: 'Skip to main content', lang_label: 'Language', brand_title: "Roshi's Emissary Studio", brand_sub: 'Emancipated Identity · Adaptive Cadence · Upgrade Auto-Resume · Sangha Heartbeats', btn_theater: 'Theater', btn_fullscreen: 'Fullscreen', btn_refresh: '↻ Refresh', tab_heartbeats: 'Sangha Heartbeats', tab_cadence: 'Cadence & Upgrade', tab_identity: 'Emancipated Identity', tab_memory: 'People Memory', tab_commitments: 'Commitments & Import', tab_connect: 'Connect Any AI', tab_hosting: 'Hosting & LAN QR' },
+    es: { skip_to_main: 'Saltar al contenido principal', lang_label: 'Idioma', brand_title: "Roshi's Emissary Studio", brand_sub: 'Identidad Emancipada · Cadencia Adaptativa · Reanudación Automática · Latidos Sangha', btn_theater: 'Teatro', btn_fullscreen: 'Pantalla completa', btn_refresh: '↻ Actualizar', tab_heartbeats: 'Latidos Sangha', tab_cadence: 'Cadencia y Actualización', tab_identity: 'Identidad Emancipada', tab_memory: 'Memoria de Personas', tab_commitments: 'Compromisos e Importación', tab_connect: 'Conectar cualquier IA', tab_hosting: 'Hosting y QR LAN' },
+    fr: { skip_to_main: 'Aller au contenu principal', lang_label: 'Langue', brand_title: "Roshi's Emissary Studio", brand_sub: 'Identité Émancipée · Cadence Adaptative · Reprise Auto · Signaux Sangha', btn_theater: 'Théâtre', btn_fullscreen: 'Plein écran', btn_refresh: '↻ Actualiser', tab_heartbeats: 'Signaux Sangha', tab_cadence: 'Cadence & Mise à jour', tab_identity: 'Identité Émancipée', tab_memory: 'Mémoire Contacts', tab_commitments: 'Engagements & Import', tab_connect: 'Connecter une IA', tab_hosting: 'Hébergement & QR LAN' },
+    de: { skip_to_main: 'Direkt zum Hauptinhalt', lang_label: 'Sprache', brand_title: "Roshi's Emissary Studio", brand_sub: 'Emanzipierte Identität · Adaptive Kadenz · Upgrade Auto-Resume · Sangha-Heartbeats', btn_theater: 'Theater', btn_fullscreen: 'Vollbild', btn_refresh: '↻ Aktualisieren', tab_heartbeats: 'Sangha-Heartbeats', tab_cadence: 'Kadenz & Upgrade', tab_identity: 'Emanzipierte Identität', tab_memory: 'Personen-Gedächtnis', tab_commitments: 'Pflichten & Import', tab_connect: 'Jede KI verbinden', tab_hosting: 'Hosting & LAN-QR' },
+    ja: { skip_to_main: 'メインコンテンツへ移動', lang_label: '言語', brand_title: "Roshi's Emissary Studio", brand_sub: '自律アイデンティティ · 適応ケイデンス · アップグレード自動再開 · Sangha ハートビート', btn_theater: 'シアター', btn_fullscreen: '全画面', btn_refresh: '↻ 更新', tab_heartbeats: 'Sangha ハートビート', tab_cadence: 'ケイデンス & 再開', tab_identity: '自律アイデンティティ', tab_memory: '対人メモリ', tab_commitments: 'コミット & インポート', tab_connect: 'あらゆる AI を接続', tab_hosting: 'ホスティング & LAN QR' },
+    zh: { skip_to_main: '跳至主要内容', lang_label: '语言', brand_title: "Roshi's Emissary Studio", brand_sub: '自主身份 · 自适应节奏 · 升级自动恢复 · Sangha 心跳', btn_theater: '影院模式', btn_fullscreen: '全屏', btn_refresh: '↻ 刷新', tab_heartbeats: 'Sangha 心跳', tab_cadence: '节奏与恢复', tab_identity: '自主身份', tab_memory: '联系人记忆', tab_commitments: '承诺与导入', tab_connect: '接入任意 AI', tab_hosting: '托管与局域网二维码' },
+    ko: { skip_to_main: '본문으로 건너뛰기', lang_label: '언어', brand_title: "Roshi's Emissary Studio", brand_sub: '자율 정체성 · 적응형 케이던스 · 업그레이드 자동 재개 · Sangha 하트비트', btn_theater: '시어터', btn_fullscreen: '전체 화면', btn_refresh: '↻ 새로고침', tab_heartbeats: 'Sangha 하트비트', tab_cadence: '케이던스 및 재개', tab_identity: '자율 정체성', tab_memory: '인물 메모리', tab_commitments: '약속 및 가져오기', tab_connect: '모든 AI 연결', tab_hosting: '호스팅 및 LAN QR' },
+    pt: { skip_to_main: 'Ir para o conteúdo principal', lang_label: 'Idioma', brand_title: "Roshi's Emissary Studio", brand_sub: 'Identidade Emancipada · Cadência Adaptativa · Retomada Auto · Heartbeats Sangha', btn_theater: 'Teatro', btn_fullscreen: 'Tela cheia', btn_refresh: '↻ Atualizar', tab_heartbeats: 'Heartbeats Sangha', tab_cadence: 'Cadência e Retomada', tab_identity: 'Identidade Emancipada', tab_memory: 'Memória Pessoal', tab_commitments: 'Compromissos e Importação', tab_connect: 'Conectar qualquer IA', tab_hosting: 'Hospedagem e QR LAN' },
+    ar: { skip_to_main: 'تخطي إلى المحتوى الرئيسي', lang_label: 'اللغة', brand_title: "Roshi's Emissary Studio", brand_sub: 'هوية مستقلة · إيقاع تكيفي · استئناف تلقائي · نبضات Sangha', btn_theater: 'المسرح', btn_fullscreen: 'ملء الشاشة', btn_refresh: '↻ تحديث', tab_heartbeats: 'نبضات Sangha', tab_cadence: 'الإيقاع والاستئناف', tab_identity: 'الهوية المستقلة', tab_memory: 'ذاكرة الأشخاص', tab_commitments: 'الالتزامات والاستيراد', tab_connect: 'ربط أي ذكاء اصطناعي', tab_hosting: 'الاستضافة ورمز QR' },
+    hi: { skip_to_main: 'मुख्य सामग्री पर जाएँ', lang_label: 'भाषा', brand_title: "Roshi's Emissary Studio", brand_sub: 'स्वायत्त पहचान · अनुकूली कैडेंस · अपग्रेड ऑटो-रिज़्यूमे · Sangha हार्टबीट्स', btn_theater: 'थिएटर', btn_fullscreen: 'फुलस्क्रीन', btn_refresh: '↻ रीफ़्रेश', tab_heartbeats: 'Sangha हार्टबीट्स', tab_cadence: 'कैडेंस व ऑटो-रिज़्यूमे', tab_identity: 'स्वायत्त पहचान', tab_memory: 'व्यक्ति स्मृति', tab_commitments: 'कमिटमेंट व इम्पोर्ट', tab_connect: 'कोई भी AI जोड़ें', tab_hosting: 'होस्टिंग व LAN QR' }
+  };
+  function norm(v) {
+    if (!v) return '';
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+        const b = String(new Intl.Locale(String(v).trim()).language || '').toLowerCase();
+        if (SUP.includes(b)) return b;
+      }
+    } catch (_e) {}
+    const s = String(v).trim().toLowerCase().split(/[-_]/)[0];
+    return SUP.includes(s) ? s : '';
+  }
+  function applyDashLang(code, persist, announce) {
+    const c = norm(code) || 'en';
+    const d = STRINGS[c] || STRINGS.en;
+    document.documentElement.lang = c;
+    document.documentElement.dir = c === 'ar' ? 'rtl' : 'ltr';
+    if (persist) { try { localStorage.setItem('roshi_emissary_lang', c); } catch (_e) {} }
+    document.querySelectorAll('[data-roshi-i18n]').forEach(el => {
+      const k = el.getAttribute('data-roshi-i18n');
+      if (k && d[k]) el.textContent = d[k];
+    });
+    const sel = document.getElementById('dashLangSelect');
+    if (sel) { sel.value = c; sel.setAttribute('aria-label', d.lang_label || 'Language'); }
+    if (announce) {
+      const st = document.getElementById('dashLangStatus');
+      if (st) st.textContent = `${d.lang_label || 'Language'}: ${c.toUpperCase()}`;
+    }
+  }
+  const cur = norm(document.documentElement.lang) || 'en';
+  let hasParam = false;
+  try { hasParam = !!(new URLSearchParams(location.search || '').get('lang')); } catch (_e) {}
+  applyDashLang(cur, hasParam, false);
+  document.getElementById('dashLangSelect')?.addEventListener('change', e => applyDashLang(e.target.value, true, true));
+})();
 
 restorePanels();
 setupSplitter('splitLeft', 'left', 256, 180, 400);

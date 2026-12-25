@@ -1,36 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Memory, Identity Locks &amp; Commitments — Roshi's Emissary MCP</title>
   <link rel="icon" type="image/png" href="assets/logo.png" />
+  <script>(function(){var s=["en","es","fr","de","ja","zh","ko","pt","ar","hi"];function n(v){if(!v)return "";var c=String(v).trim().toLowerCase().split(/[-_]/)[0];return s.indexOf(c)!==-1?c:"";}var q="";try{q=n(new URLSearchParams(location.search||"").get("lang"));}catch(_e){}var sv="";try{sv=n(localStorage.getItem("roshi_emissary_site_lang"));}catch(_e){}var nv=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language]).map(n).filter(Boolean)[0]||"en";var code=q||sv||nv;document.documentElement.lang=code;document.documentElement.dir=code==="ar"?"rtl":"ltr";})();</script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<nav class="nav">
+<a class="skip-link" href="#main-content" data-i18n="skip_to_main">Skip to main content</a>
+<nav class="nav" aria-label="Primary navigation">
   <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Emissary MCP</a>
   <div class="nav-links">
-    <a href="index.html">Overview</a>
-    <a href="cadence.html">Cadence &amp; Upgrade</a>
-    <a href="heartbeats.html">Sangha Heartbeats</a>
-    <a class="active" href="memory.html">Memory &amp; Commitments</a>
-    <a href="tools.html">MCP Tools</a>
-    <a href="setup.html">Setup &amp; CLI</a>
-    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp">GitHub ↗</a>
+    <a href="index.html" data-i18n="nav_overview">Overview</a>
+    <a href="cadence.html" data-i18n="nav_cadence">Cadence &amp; Upgrade</a>
+    <a href="heartbeats.html" data-i18n="nav_heartbeats">Sangha Heartbeats</a>
+    <a class="active" aria-current="page" href="memory.html" data-i18n="nav_memory">Memory &amp; Commitments</a>
+    <a href="tools.html" data-i18n="nav_tools">MCP Tools</a>
+    <a href="setup.html" data-i18n="nav_setup">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-emissary-mcp" data-i18n="nav_github">GitHub ↗</a>
+    <label class="sr-only" for="roshiLangSelect" data-i18n="lang_label">Language</label>
+    <select id="roshiLangSelect" class="lang-select" aria-label="Language">
+      <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="ja">JA</option><option value="zh">ZH</option><option value="ko">KO</option><option value="pt">PT</option><option value="ar">AR</option><option value="hi">HI</option>
+    </select>
   </div>
 </nav>
-<main class="wrap">
+<div id="siteLangStatus" class="sr-only" aria-live="polite"></div>
+<main id="main-content" class="wrap" tabindex="-1">
   <h1>Identity Locks, Relationship Memory &amp; Commitments</h1>
   <div class="grid">
     <div class="card"><h3>Canonical Voice &amp; Portrait SHA-256</h3><p>Locks a single permanent <code>roshi-speech-mcp</code> voice profile (WAV SHA-256) and canonical portrait (PNG SHA-256) with live verification.</p></div>
     <div class="card"><h3>SQLite FTS5 Relationship Memory</h3><p>Instant full-text search across people, communication styles, preferences, response guidance, and interaction timelines.</p></div>
     <div class="card"><h3>Standing Commitments &amp; Safe Import</h3><p>Tracks recurring and one-shot due obligations, plus backup-first <code>import_legacy_state</code> (<code>dry_run=True</code> default).</p></div>
   </div>
-  <footer>
+  <footer role="contentinfo">
     <span><a href="heartbeats.html">← Sangha Heartbeats</a></span>
     <span><a href="tools.html">MCP Tools →</a></span>
   </footer>
 </main>
+<script src="app.js" defer></script>
 </body>
 </html>
